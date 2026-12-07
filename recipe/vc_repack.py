@@ -193,6 +193,24 @@ def subs(line, args):
     return t.substitute(d)
 
 
+def meson_cross_file(target_platform):
+    """The meson cross file for building for `target_platform`."""
+    return (
+        "[binaries]\n"
+        "ar = 'lib'\n"
+        "windres = 'rc'\n"
+        "\n"
+        "[host_machine]\n"
+        "system = 'windows'\n"
+        f"cpu_family = '{get_meson_cpu_family(target_platform)}'\n"
+        f"cpu = '{get_meson_cpu(target_platform)}'\n"
+        "endian = 'little'\n"
+        "\n"
+        "[properties]\n"
+        "needs_exe_wrapper = true\n"
+    )
+
+
 def run(cmd):
     print(repr(cmd))
     proc = subprocess.run(cmd, check=True)
@@ -559,6 +577,14 @@ def main():
             ) as w:
                 for line in r:
                     w.write(subs(line, args))
+        # A cross compiler ships its meson cross file, which the activation
+        # passes in MESON_ARGS, so activating writes nothing into the prefix.
+        if args.target_platform != args.host_platform:
+            targetdir = os.path.join(env.prefix, "share", "vc")
+            os.makedirs(targetdir, exist_ok=True)
+            name = f"vs{args.vsyear}_{args.target_platform}_meson_cross_file.txt"
+            with open(os.path.join(targetdir, name), "w") as f:
+                f.write(meson_cross_file(args.target_platform))
         targetdir = os.path.join(env.prefix, "etc", "conda-build", "dsolists.d")
         os.makedirs(targetdir)
         # Implement CEP-28
